@@ -1,4 +1,6 @@
-package org.example
+package org.example.console
+
+import org.example.model.*
 
 private const val RESET = "\u001B[0m"
 private const val BLUE = "\u001B[44;37m"
@@ -23,7 +25,7 @@ fun printField(player: Player, hideShips: Boolean) {
     for (r in 0 until FIELD_SIZE) {
         print("$r  ")
         for (c in 0 until FIELD_SIZE) {
-            val state = player.board[r][c]
+            val state = player.stateAt(Cell(r, c))
             val shown = if (hideShips && state == CellState.SHIP) CellState.EMPTY else state
             print("${paint(shown)} ")
         }

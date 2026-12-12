@@ -1,4 +1,4 @@
-package org.example
+package org.example.model
 
 sealed interface ShotResult {
     data object Miss : ShotResult
