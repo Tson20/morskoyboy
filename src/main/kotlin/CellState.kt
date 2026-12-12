@@ -1,17 +1,11 @@
 package org.example
 
-enum class CellState {
-    EMPTY,
-    SHIP,
-    HIT,
-    MISS;
+enum class CellState(val symbol: Char) {
+    EMPTY('.'),
+    SHIP('#'),
+    HIT('X'),
+    MISS('O'),
+    SUNK('*');
 
-    fun toChar(): Char {
-        return when (this) {
-            CellState.EMPTY -> '.'
-            CellState.SHIP -> '#'
-            CellState.HIT -> 'X'
-            CellState.MISS -> 'O'
-        }
-    }
+    fun toChar(): Char = symbol
 }

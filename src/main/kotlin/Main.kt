@@ -1,67 +1,86 @@
 package org.example
 
-fun isGameOver(player: Player, enemy: Player): Boolean {
-    return !player.hasShips() || !enemy.hasShips()
+fun readCell(): Cell? {
+    val parts = readlnOrNull()?.trim()?.split(Regex("\\s+")) ?: return null
+    if (parts.size != 2) return null
+    val row = parts[0].toIntOrNull() ?: return null
+    val col = parts[1].toIntOrNull() ?: return null
+    return Cell(row, col)
+}
+
+private fun resultToString(result: ShotResult): String = when (result) {
+    ShotResult.Miss -> "Мимо"
+    is ShotResult.Hit -> "Ранен"
+    is ShotResult.Sunk -> "Убит! ${result.cells.joinToString { "${it.row},${it.col}" }}"
+    ShotResult.AlreadyShot -> "Уже стреляли"
+    ShotResult.OutOfBounds -> "За границей поля"
+}
+
+private fun reportFormat(actual: ShotResult): ShotResult {
+    println("Компьютер: координаты (r - номер, c - номер, y - убит)?")
+    val answer = readlnOrNull()?.trim()?.lowercase() ?: return actual
+
+    if (answer == "m") return ShotResult.Miss
+
+    if (answer == "r" || answer == "y") {
+        // Если корабль реально убит
+        if (actual is ShotResult.Sunk) {
+            return actual
+        }
+        // Если игрок врет и говорит "убит", когда корабль только ранен
+        else if (actual is ShotResult.Hit) {
+            if (answer == "y") {
+                println("Игрок не может соврать про убийство, корабль ещё не потоплен!")
+            }
+            return actual
+        }
+    }
+
+    return actual
 }
 
 fun main() {
-    val player = Player("Вы")
-    val enemy = Player("Компьютер")
+    val human = Player("Вы")
+    val computer = Player("Компьютер")
+    val ai = EnemyAI()
 
     printRules()
     println("\n=== РАССТАНОВКА ВАШИХ КОРАБЛЕЙ ===")
-    placePlayerShips(player)
+    placePlayerShips(human)
     println("\n=== КОМПЬЮТЕР РАССТАВЛЯЕТ КОРАБЛИ ===")
-    placeEnemyShips(enemy)
+    placeEnemyShips(computer)
     println("\n=== ИГРА НАЧАЛАСЬ ===")
 
-    val ai = EnemyAI(player)
-    var playerTurn = true
+    var humanTurn = true
+    while (human.hasShips() && computer.hasShips()) {
+        printBothFields(human, computer)
 
-    while (!isGameOver(player, enemy)) {
-        printBothFields(player, enemy)
-        println()
-
-        if (playerTurn) {
-            println("Ваш ход. Введите координаты выстрела (row col):")
-            val input = readln().trim().split(" ")
-            if (input.size != 2) {
-                println("Ошибка: нужно два числа через пробел.")
-                continue
-            }
-            val r = input[0].toIntOrNull()
-            val c = input[1].toIntOrNull()
-            if (r == null || c == null) {
-                println("Ошибка: координаты должны быть числами.")
-                continue
-            }
-
-            val hit = enemy.shoot(r, c)
-            if (hit) {
-                println("Попадание!")
-            } else {
-                println("Промах.")
-                playerTurn = false
-            }
+        if (humanTurn) {
+            println("\nВаш ход (строка столбец):")
+            val cell = readCell() ?: continue
+            val result = computer.shoot(cell)
+            println("Вы: ${resultToString(result)}")
+            if (result is ShotResult.Miss) humanTurn = false
         } else {
-            println("Ход компьютера...")
-            val (r, c) = ai.chooseShot()
-            val hit = player.shoot(r, c)
-            ai.onShotResult(r, c, hit)
-
-            if (hit) {
-                println("Компьютер попал в ($r, $c)!")
-            } else {
-                println("Компьютер промахнулся в ($r, $c).")
-                playerTurn = true
+            println("\nХод компьютера...")
+            val cell = ai.chooseShot() ?: break
+            if (cell.isInside()) {
+                println("Компьютер стреляет в (${cell.row}, ${cell.col})")
+                val actual = human.shoot(cell)
+                val reported = reportFormat(actual)
+                ai.onShotResult(cell, reported)
+                println("Результат: ${resultToString(reported)}")
+                if (reported is ShotResult.Miss) humanTurn = true
             }
         }
-        println()
     }
 
-    if (enemy.hasShips()) {
-        println("Победил компьютер!")
-    } else {
+    printBothFields(human, computer)
+    if (human.hasShips()) {
         println("Вы победили!")
+    } else {
+        println("Победил компьютер!")
     }
+    println(human.status())
+    println(computer.status())
 }
