@@ -1,4 +1,4 @@
-package org.example.model
+package model
 
 enum class CellState(val symbol: Char) {
     EMPTY('.'), SHIP('#'), HIT('X'), MISS('O'), SUNK('*');

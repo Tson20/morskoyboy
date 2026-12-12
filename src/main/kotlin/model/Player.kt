@@ -1,4 +1,4 @@
-package org.example.model
+package model
 
 class Player(val name: String) {
     private val fleet = Fleet()
@@ -17,41 +17,36 @@ class Player(val name: String) {
         return when {
             ship == null -> if (cell in misses) CellState.MISS else CellState.EMPTY
             ship.isSunk -> CellState.SUNK
-            ship.takeDamage(cell) is ShotResult.Hit -> CellState.HIT
-            else -> CellState.EMPTY
+            ship.isDamaged(cell) -> CellState.HIT
+            else -> CellState.SHIP
         }
     }
 
-    fun hit(cell: Cell): Boolean {
-        if (!cell.isInside()) return false
-        val ship = fleet.find(cell) ?: return false
-        return ship.takeDamage(cell) is ShotResult.Hit
-    }
+    fun boardDirection(cell: Cell): Direction? = fleet.findDirection(cell)
+    fun canShootAt(cell: Cell): Boolean = cell.isInside() && stateAt(cell) !in setOf(CellState.HIT, CellState.MISS, CellState.SUNK)
 
     fun hasShips(): Boolean = fleet.hasShips()
+    fun livingShips(): List<Ship> = fleet.living()
+    fun ship(id: Int): Ship? = fleet.find(id)
+
+    fun manoeuvre(id: Int, action: Manoeuvre, commit: Boolean = true): Boolean = fleet.manoeuvre(id, action, commit)
+    fun clearMisses() = misses.clear()
 
     fun receiveShot(cell: Cell): ShotResult {
         if (!cell.isInside()) return ShotResult.OutOfBounds
-        if (!canShoot(cell)) return ShotResult.AlreadyShot
+        if (!canShootAt(cell)) return ShotResult.AlreadyShot
         val ship = fleet.find(cell)
-        return if (ship != null) ship.takeDamage(cell) else {
-            misses.add(cell)
-            ShotResult.Miss
-        }
+        if (ship != null) return ship.receiveHit(cell)
+        misses.add(cell)
+        return ShotResult.Miss
     }
 
-    // ИСПРАВЛЕНИЕ ЗДЕСЬ: добавили "is" перед ShotResult.Hit
     fun recordShot(result: ShotResult) {
         when (result) {
             ShotResult.Miss -> shots++
-            is ShotResult.Hit, is ShotResult.Sunk -> { shots++; hits++ }
+            ShotResult.Hit, is ShotResult.Sunk -> { shots++; hits++ }
+            ShotResult.AlreadyShot -> shots++
             else -> Unit
-        }
-    }
-
-    fun neighborsIncludingDiagonal(cell: Cell): List<Cell> = buildList {
-        for (dr in -1..1) for (dc in -1..1) {
-            if (dr != 0 || dc != 0) add(Cell(cell.row + dr, cell.col + dc))
         }
     }
 
@@ -66,7 +61,4 @@ class Player(val name: String) {
         val type = ShipType.fromSize(size) ?: return false
         return fleet.place(type, start, direction)
     }
-
-    fun boardDirection(cell: Cell): Direction? = fleet.find(cell)?.direction
-    fun canShoot(cell: Cell): Boolean = cell.isInside() && stateAt(cell) !in setOf(CellState.HIT, CellState.MISS, CellState.SUNK)
 }

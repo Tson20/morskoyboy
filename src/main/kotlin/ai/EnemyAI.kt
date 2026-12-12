@@ -1,6 +1,6 @@
-package org.example.ai
+package ai
 
-import org.example.model.*
+import model.*
 
 class EnemyAI {
     private val fired = mutableSetOf<Cell>()

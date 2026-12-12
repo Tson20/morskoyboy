@@ -1,6 +1,6 @@
-package org.example.engine
+package engine
 
-import org.example.model.*
+import model.*
 
 class BattleModel(private val human: Player, private val computer: Player) {
     var humanTurn = true
@@ -8,13 +8,39 @@ class BattleModel(private val human: Player, private val computer: Player) {
 
     val isFinished: Boolean get() = !human.hasShips() || !computer.hasShips()
 
-    fun fire(cell: Cell): ShotResult {
-        check(!isFinished) { "Игра завершена" }
-        val attacker = if (humanTurn) human else computer
+    fun execute(action: GameAction): ActionResult {
+        if (isFinished) return ActionResult.Rejected("Партия завершена")
+        val actor = if (humanTurn) human else computer
         val target = if (humanTurn) computer else human
-        val result = target.receiveShot(cell)
-        attacker.recordShot(result)
-        if (result is ShotResult.Miss) humanTurn = !humanTurn
+        val ship = actor.ship(action.shipId)
+
+        if (ship == null || ship.isSunk) return ActionResult.Rejected("Нет действующего корабля")
+
+        val result = when (action) {
+            is GameAction.Navigate -> {
+                if (!actor.manoeuvre(action.shipId, action.manoeuvre)) {
+                    return ActionResult.Rejected("Маневр невозможен")
+                }
+                actor.clearMisses()
+                ActionResult.Moved
+            }
+            is GameAction.Attack -> {
+                if (action.targets.size != ship.firepower || action.targets.distinct().size != ship.firepower || action.targets.any { !it.isInside() }) {
+                    return ActionResult.Rejected("Неверные цели")
+                }
+                val results = mutableListOf<Pair<Cell, ShotResult>>()
+                for (cell in action.targets) {
+                    if (!target.hasShips()) break
+                    val shot = target.receiveShot(cell)
+                    actor.recordShot(shot)
+                    results.add(cell to shot)
+                }
+                ActionResult.Attacked(results)
+            }
+        }
+
+        val successfulAttack = result is ActionResult.Attacked && result.results.any { (_, shot) -> shot is ShotResult.Hit || shot is ShotResult.Sunk }
+        if (!successfulAttack) humanTurn = !humanTurn
         return result
     }
 }

@@ -1,6 +1,6 @@
-package org.example.console
+package console
 
-import org.example.model.*
+import model.*
 
 fun placePlayerShips(player: Player) {
     for ((index, size) in FLEET.withIndex()) {
